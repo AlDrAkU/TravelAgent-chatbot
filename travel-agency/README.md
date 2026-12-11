@@ -180,6 +180,11 @@ prepends its own system prompt, and rate-limits by IP.
   your configured API origin), `nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: no-referrer`, and a restrictive `Permissions-Policy`.
 - `.env` is git-ignored. Never commit `CHAT_API_KEY`.
+- `websocket-driver` (CVE-2026-144303 / GHSA-mxfr-rg9v-vp3c) was part of the
+  old `react-scripts → webpack-dev-server → sockjs` chain. It is no longer in
+  the dependency tree, and `package.json` pins any future occurrence to
+  `>= 0.8.3`. `npm test` runs `scripts/check-security.mjs` to fail if a
+  vulnerable version is reintroduced.
 - The production build is served by the Express server; if you split static
   hosting from the API, set `VITE_CHAT_API_URL` and replicate the security
   headers at your host.
@@ -209,5 +214,6 @@ internet.
 npm start          # Vite dev server + chat API, http://localhost:3000
 npm run build      # production build in ./build
 npm run serve      # Express: static build + chat API, http://localhost:3001
-npm test           # Vitest
+npm test           # dependency security check + Vitest
+npm run check:security  # websocket-driver version guard
 ```
