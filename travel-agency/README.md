@@ -1,70 +1,213 @@
-# Getting Started with Create React App
+# Travel Chill Agency
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A small React travel site with a self-hosted chat assistant ("Dan"). The chat
+backend is **provider-agnostic** and speaks the OpenAI-compatible API, so you can
+run it against **LM Studio**, **Ollama**, **OpenAI**, **OpenRouter**, **Groq**,
+**Together AI**, or any other compatible endpoint.
 
-## Available Scripts
+Botpress has been removed completely.
 
-In the project directory, you can run:
+## Architecture
 
-### `npm start`
+```
+Browser (React)
+  └─ ChatWidget
+       └─ POST /api/chat  ──────────────►  Node/Express server
+                                             ├─ validates + rate-limits
+                                             ├─ adds the travel system prompt
+                                             └─ POST {CHAT_BASE_URL}/chat/completions
+                                                  ├─ LM Studio  (local)
+                                                  ├─ Ollama     (local)
+                                                  ├─ OpenAI     (online)
+                                                  ├─ OpenRouter / Groq / Together
+                                                  └─ custom OpenAI-compatible API
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+API keys stay on the server. Only `VITE_`-prefixed values are ever exposed to the
+browser, and the app never puts a model key in a `VITE_` variable.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Quick start with LM Studio
 
-### `npm test`
+Requires Node.js 20.19+ (or 22.12+).
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+1. Install [LM Studio](https://lmstudio.ai/), download a model, and start its
+   local server (**Developer → Start Server**, default
+   `http://127.0.0.1:1234`).
+2. Create your env file:
 
-### `npm run build`
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+   The default config already targets LM Studio:
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+   ```dotenv
+   CHAT_PROVIDER=lmstudio
+   CHAT_BASE_URL=http://127.0.0.1:1234/v1
+   CHAT_MODEL=
+   ```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+3. Install and start:
 
-### `npm run eject`
+   ```bash
+   npm install
+   npm start
+   ```
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+4. Open <http://localhost:3000> and click **Ask Dan** in the bottom-right corner.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+`CHAT_MODEL` can stay empty — the server will use the first model LM Studio
+reports from `/v1/models`.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Local models with Ollama
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+```bash
+ollama serve
+ollama pull llama3.1
+```
 
-## Learn More
+```dotenv
+CHAT_PROVIDER=ollama
+CHAT_BASE_URL=http://127.0.0.1:11434/v1
+CHAT_MODEL=llama3.1
+```
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+Restart the dev server after changing `.env`.
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## Online providers
 
-### Code Splitting
+Set the provider, model, and key in `.env`. The key is read only by the server.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+```dotenv
+# OpenAI
+CHAT_PROVIDER=openai
+CHAT_MODEL=gpt-4o-mini
+CHAT_API_KEY=sk-...
 
-### Analyzing the Bundle Size
+# OpenRouter
+CHAT_PROVIDER=openrouter
+CHAT_MODEL=openai/gpt-4o-mini
+CHAT_API_KEY=sk-or-...
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+# Groq
+CHAT_PROVIDER=groq
+CHAT_MODEL=llama-3.3-70b-versatile
+CHAT_API_KEY=gsk_...
 
-### Making a Progressive Web App
+# Any OpenAI-compatible server
+CHAT_PROVIDER=custom
+CHAT_BASE_URL=https://my-endpoint.example/v1
+CHAT_MODEL=my-model
+CHAT_API_KEY=...
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+| Provider   | Default base URL                       | Key required |
+| ---------- | -------------------------------------- | ------------ |
+| LM Studio  | `http://127.0.0.1:1234/v1`             | No           |
+| Ollama     | `http://127.0.0.1:11434/v1`            | No           |
+| OpenAI     | `https://api.openai.com/v1`            | Yes          |
+| OpenRouter | `https://openrouter.ai/api/v1`         | Yes          |
+| Groq       | `https://api.groq.com/openai/v1`       | Yes          |
+| Together   | `https://api.together.xyz/v1`          | Yes          |
+| Custom     | set `CHAT_BASE_URL`                    | Depends      |
 
-### Advanced Configuration
+## Production
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+The Express server serves the built site **and** the chat API:
 
-### Deployment
+```bash
+npm run build
+npm run serve       # or: npm run preview
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+It listens on `PORT` (default `3001`) and binds to `127.0.0.1` by default. In a
+container or VM, set `HOST=0.0.0.0` so the host can reach it. If you put it
+behind Nginx/Caddy, set `TRUST_PROXY=1` so rate limiting sees the real client
+IP. If the frontend is on a different origin, set `ALLOWED_ORIGIN` and
+`VITE_CHAT_API_URL` to that API URL.
 
-### `npm run build` fails to minify
+`npm start` (Vite dev server) also mounts the chat API, so you only need one
+process during development.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+## Configuration reference
+
+| Variable               | Default                  | Purpose                                                        |
+| ---------------------- | ------------------------ | -------------------------------------------------------------- |
+| `CHAT_PROVIDER`        | `lmstudio`               | `lmstudio`, `ollama`, `openai`, `openrouter`, `groq`, `together`, `custom` |
+| `CHAT_BASE_URL`        | provider preset          | OpenAI-compatible base URL (no trailing slash needed)          |
+| `CHAT_API_KEY`         | empty                    | Server-side key; required for online providers                 |
+| `CHAT_MODEL`           | provider preset / auto   | Model name; empty means auto-detect for local servers          |
+| `CHAT_SYSTEM_PROMPT`   | built-in travel prompt   | Override the assistant's instructions                          |
+| `CHAT_TEMPERATURE`     | `0.7`                    | Sampling temperature (0–2)                                     |
+| `CHAT_MAX_TOKENS`      | `600`                    | Maximum reply length                                           |
+| `CHAT_TIMEOUT_MS`      | `60000`                  | Upstream request timeout                                       |
+| `PORT`                 | `3001`                   | Production server port                                         |
+| `HOST`                 | `127.0.0.1`              | Bind address; use `0.0.0.0` in containers/VMs                  |
+| `TRUST_PROXY`          | `0`                      | Set to `1` behind a trusted reverse proxy                      |
+| `ALLOWED_ORIGIN`       | empty                    | Exact frontend origin for cross-origin deployments             |
+| `RATE_LIMIT_WINDOW_MS` | `60000`                  | Rate-limit window                                              |
+| `RATE_LIMIT_MAX`       | `30`                     | Max chat requests per window per IP                            |
+| `VITE_CHAT_API_URL`    | `/api/chat`              | Frontend API endpoint (same-origin by default)                 |
+| `VITE_CHAT_TITLE`      | `Travel Assistant`       | Widget heading                                                 |
+
+## API
+
+```http
+GET /api/chat/config
+```
+
+Returns `{ configured, provider, providerLabel, model, title }` — no secrets.
+
+```http
+POST /api/chat
+Content-Type: application/json
+
+{ "messages": [{ "role": "user", "content": "3 days in Lisbon on a budget" }] }
+```
+
+Returns `{ reply, model, provider }`. The server accepts only `user` and
+`assistant` roles, caps messages at 24 / 4,000 characters each / 24,000 total,
+prepends its own system prompt, and rate-limits by IP.
+
+## Security notes
+
+- **No API key reaches the browser.** The React app only talks to `/api/chat`.
+- The server enforces the system prompt; clients cannot inject a `system` role.
+- Chat requests are size-limited, validated, timed out, and rate-limited.
+- Upstream errors are logged server-side and returned as generic messages, so
+  provider internals are not leaked.
+- Production responses include CSP (`script-src 'self'`, `connect-src 'self'` or
+  your configured API origin), `nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: no-referrer`, and a restrictive `Permissions-Policy`.
+- `.env` is git-ignored. Never commit `CHAT_API_KEY`.
+- The production build is served by the Express server; if you split static
+  hosting from the API, set `VITE_CHAT_API_URL` and replicate the security
+  headers at your host.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| ------- | ------------ |
+| Widget says **Not configured** | `.env` is missing or `CHAT_API_KEY` is empty for an online provider. Restart the server after editing. |
+| Widget says **Backend unavailable** | The app was opened without the API server, or the static build is being served by something else. Use `npm start` / `npm run serve`. |
+| `502 Could not reach the chat provider` | LM Studio/Ollama is not running, the base URL is wrong, or the port is different. |
+| `503 No model is loaded` | Start/load a model in LM Studio, or set `CHAT_MODEL` explicitly. |
+| `504 took too long` | The model is slow or too large. Raise `CHAT_TIMEOUT_MS` or use a smaller model. |
+| `429 Too many chat requests` | Rate limit hit; raise `RATE_LIMIT_MAX` or wait for the window to reset. |
+
+### Local model from a deployed site
+
+A cloud-hosted site cannot reach `127.0.0.1` on your laptop. To use LM Studio or
+Ollama from a deployed site, run the Node server on the same machine as the
+model server and expose it through a private tunnel/VPN, or use an online
+provider. Do not expose an unauthenticated local model server to the public
+internet.
+
+## Commands
+
+```bash
+npm start          # Vite dev server + chat API, http://localhost:3000
+npm run build      # production build in ./build
+npm run serve      # Express: static build + chat API, http://localhost:3001
+npm test           # Vitest
+```

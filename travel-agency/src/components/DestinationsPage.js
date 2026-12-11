@@ -1,4 +1,5 @@
 import React from "react";  
+import { safeImageUrl } from "../utils/url";
 import "./DestinationsPage.css"; 
 const DestinationsPage = () => {  
     return (  
@@ -21,7 +22,13 @@ const TileDetail = ({ link, imageUrl, title, description }) => {
       <div className="tile-detail">
         <div className="tile-detail-content">
           <div className="tile-detail-image-container">
-            <img src={imageUrl} alt={title} className="tile-detail-image" />
+            <img
+              src={safeImageUrl(imageUrl)}
+              alt={title}
+              className="tile-detail-image"
+              loading="lazy"
+              referrerPolicy="no-referrer"
+            />
           </div>
           <div className="text-content">
             <h3 className="title-detail-heading">{title}</h3>
